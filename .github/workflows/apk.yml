@@ -1,0 +1,31 @@
+name: APK
+on: [push, workflow_dispatch]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - name: Make app icon
+        run: |
+          pip install --break-system-packages pillow
+          mkdir -p assets
+          python3 - <<'EOF'
+          from PIL import Image, ImageDraw
+          im = Image.new('RGB', (1024, 1024), '#07090D')
+          d = ImageDraw.Draw(im)
+          for x, h in ((262, 200), (342, 320), (622, 320), (702, 200)):
+              d.rounded_rectangle([x, 512 - h // 2, x + 60, 512 + h // 2], 24, fill='#4DA3FF')
+          d.rectangle([402, 482, 622, 542], fill='#EEF2F8')
+          im.save('assets/icon.png')
+          EOF
+      - run: npm ci
+      - run: npx expo prebuild -p android
+      - run: cd android && ./gradlew assembleRelease
+      - uses: actions/upload-artifact@v4
+        with:
+          name: REPX-apk
+          path: android/app/build/outputs/apk/release/app-release.apk
